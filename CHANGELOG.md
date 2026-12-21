@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — 2026-12-21
+
+- 面板「客户端连接」新增扫码导入区：为每条 VLESS 链接生成离线内联 SVG 二维码（纯 JS 编码器，无第三方依赖），可用 v2rayN 等支持 VLESS URI 的客户端直接扫码。
+- 新增「复制 Clash 配置」按钮：把当前所有 VLESS 链接转换为 Clash / Mihomo YAML 配置（含 Reality、WS、TLS、gRPC 等字段），保存为 `.yaml` 后即可导入。
+- 每条链接卡片提供单独的「复制链接」按钮；二维码 SVG 在插件宿主内缓存，避免轮询重复编码。
+- 修复：二维码编码器仅依赖 Node/Bun 内置 `TextEncoder`，不增加插件运行负担。
+
 ## 0.1.1 — 2026-12-21
 
 - Reality 入站未写 `publicKey` 时，自动用 `xray x25519 -i <privateKey>` 推导并缓存公钥，修复标准 Xray 配置生成不出 Reality VLESS 链接的问题。

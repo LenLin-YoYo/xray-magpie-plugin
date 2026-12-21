@@ -1,6 +1,6 @@
 {
   "name": "xray-magpie-plugin",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Magpie plugin that manages an existing Xray systemd service from the magpie plugin page: status, config validation, backup, atomic apply, restart with rollback, logs and VLESS links.",
   "type": "module",
   "main": "./index.mjs",
@@ -44,7 +44,10 @@
       "title": "Xray 面板",
       "file": "page/index.html",
       "icon": "page/icon.svg",
-      "titles": { "zh": "Xray 面板", "en": "Xray" }
+      "titles": {
+        "zh": "Xray 面板",
+        "en": "Xray"
+      }
     },
     "permissions": [],
     "options": {

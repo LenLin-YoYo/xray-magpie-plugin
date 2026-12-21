@@ -15,6 +15,7 @@
 | 配置备份 | 每次应用前备份到 magpie 配置目录下的 `xray-magpie-plugin/backups/`，保留最近 10 份；支持手动恢复最近备份（同样先校验再重启） |
 | 日志 | `journalctl -u <service>` 最近 N 行，可在面板手动刷新 |
 | VLESS 链接 | 按当前配置生成 `vless://` 分享链接：支持 Reality、TLS、WS，以及经 Quick Tunnel 暴露的本地回环 WS 入站 |
+| 二维码 / Clash | 每条 VLESS 链接生成离线 SVG 二维码（扫码导入 v2rayN 等客户端）；可一键复制 Clash / Mihomo YAML 配置 |
 | 插件选项 | 配置路径、服务名、xray 二进制路径、公网地址、Quick Tunnel 地址接口、日志行数，可在面板或命令行修改 |
 
 ## 环境要求
@@ -66,7 +67,7 @@ magpie plugin options xray-magpie-plugin \
 
 - **运行状态**：服务状态 / PID / 运行时长 / Xray 版本 / 入站端口 / 入站出站数量 / 配置状态 / 配置修改时间 / 配置文件路径 / 快捷启停和重启。
 - **Xray 配置**：完整 JSON 文本编辑；「仅校验」只跑 `xray -test` 不改文件；「保存并应用」走完整校验 → 备份 → 原子写入 → 重启 → 校验运行流程，失败自动回滚。
-- **客户端连接**：生成 VLESS 链接（可一键复制全部）、入站表格（标签、协议、监听、网络/安全、客户端数、链接状态）、出站列表。
+- **客户端连接**：生成 VLESS 链接（可一键复制全部）、每条链接的扫码二维码与单独复制按钮、「复制 Clash 配置」（Mihomo YAML）、入站表格（标签、协议、监听、网络/安全、客户端数、链接状态）、出站列表。
 - **插件选项**：修改控制面读取的目标路径/服务名/公网地址等。
 - **Xray 日志**：最近日志，点「刷新日志」立即重拉。
 - **配置备份**：列出最近 10 份备份；「恢复最近备份」需连点两次确认，恢复前仍会先做 xray 校验。
@@ -81,6 +82,12 @@ magpie plugin options xray-magpie-plugin \
 - **本地回环入站**（`127.*` / `localhost` / `::1`）默认**不生成外链**；如果它是 `ws + security=none`，且配置了 `tunnelUrlEndpoint` 并成功取到 Quick Tunnel 域名，则生成一条指向 `<tunnel 域名>:443`、客户端使用 TLS/WSS 的链接（`viaTunnel`）。
 - `publicHost` 为空时，非回环入站的链接主机为占位符 `<服务器地址>`，面板会提示先填写公网地址。
 
+### 二维码与 Clash 配置
+
+- 每条 VLESS 链接都会生成一个离线内联 SVG 二维码，内容就是对应的 `vless://...` 分享链接；v2rayN 等支持扫描 VLESS URI 的客户端可直接扫码导入。
+- 面板提供「复制 Clash 配置」：把当前所有可解析的 VLESS 链接转换成 Clash / Mihomo YAML（`mixed-port: 7890`、`proxy-groups` 选 `PROXY`、`rules: MATCH,PROXY`），保存为 `.yaml` 后导入 Clash Verge / Mihomo Party 等客户端。若客户端支持 VLESS URI 导入，也可以直接使用上面的二维码。
+- 二维码由插件宿主用纯 JS 编码（`src/qr.mjs`，纠错等级 M），不依赖外部服务或 npm 包；结果按 URI 缓存在插件进程内。
+
 > 安全提示：生成的 VLESS 链接包含客户端 UUID，配置文件里还包含私钥等敏感信息；它们会出现在面板状态文件（`page/state.js`）和编辑框中。另外，从页面提交「保存并应用 / 仅校验」时，配置文本会随 `options.cmd` 短暂写入 magpie 的 `plugins.json`，命令处理后该字段仍会保留到下一次页面写入选项为止；请同样保护好 magpie 配置目录与面板访问权限。
 
 ## 工作机制与安全边界
@@ -91,7 +98,7 @@ magpie plugin options xray-magpie-plugin \
 - **自动回滚**：写入新配置后 `systemctl restart` 失败，或重启后 6 秒内服务仍未 `active`，自动用刚生成的备份覆盖回去并再次重启，结果里会附带最近 6 行日志。
 - **命令去重**：`last-cmd.json` / `last-result.json` 存在 magpie 配置目录，magpie 因选项变更重启插件宿主时不会重复执行旧命令。
 - **不记录流量日志**：插件只把命令结果/错误以少量 info/error 写入 magpie 日志，不读取或记录 Xray 的客户端流量内容。
-- **限制**：不提供流量统计/连接列表（Xray 自身没有像代理插件那样的连接管理器）；不生成二维码；不管理 TLS 证书申请/续期；不支持多台远端主机（只操作本机）；VLESS 链接是配置解析结果，复杂自定义传输字段可能需要按客户端补全。
+- **限制**：不提供流量统计/连接列表（Xray 自身没有像代理插件那样的连接管理器）；二维码内容为 `vless://` 分享链接（Clash 客户端若不能直接扫 URI，请使用「复制 Clash 配置」保存为 `.yaml` 导入）；不管理 TLS 证书申请/续期；不支持多台远端主机（只操作本机）；VLESS 链接是配置解析结果，复杂自定义传输字段可能需要按客户端补全。
 
 ## 本地开发与测试
 
@@ -109,6 +116,8 @@ package.json                 magpie 插件元数据与选项默认值
 index.mjs                    插件入口（轮询 options、命令分发、状态发布、配置应用/回滚）
 src/config.mjs               选项规范化
 src/xray-config.mjs          配置解析、摘要与 VLESS 链接生成
+src/clash.mjs                VLESS 链接转 Clash / Mihomo YAML
+src/qr.mjs                   纯 JS 二维码编码与 SVG 输出
 src/system.mjs               systemctl / xray / journalctl / Quick Tunnel 地址查询
 src/store.mjs                配置目录、state.js、命令持久化、配置读写与备份
 page/{index.html,style.css,app.js,icon.svg}   插件管理页面

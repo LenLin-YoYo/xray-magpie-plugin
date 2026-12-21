@@ -132,3 +132,45 @@ th { font-weight: 600; color: var(--muted); font-size: 11px; }
 td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .cmd-result { white-space: pre-wrap; margin: 8px 0 0; word-break: break-word; }
 .copy-helper { position: fixed; left: -9999px; top: 0; opacity: 0; }
+
+/* QR codes */
+.qr-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.qr-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.qr-card-head { min-width: 0; }
+.qr-title { font-weight: 600; font-size: 13px; word-break: break-word; }
+.qr-meta { word-break: break-all; }
+.qr-box {
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+}
+.qr-box svg {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+}
+.qr-uri {
+  max-height: 92px;
+  margin: 0;
+  font-size: 11px;
+}
+.qr-actions { display: flex; gap: 6px; flex-wrap: wrap; }

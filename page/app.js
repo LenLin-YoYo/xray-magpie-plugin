@@ -29,6 +29,7 @@ let pendingCmdId = null
 let pendingCmdAction = null
 let restoreArmed = false
 let restoreTimer = null
+let lastQrSignature = ""
 
 function fmtBytes(n) {
   const v = Number(n) || 0
@@ -194,6 +195,38 @@ async function sendCmd(extra, note, msgId) {
 
 // ---- 渲染 ----
 
+function renderQrList(links) {
+  const el = $("qrList")
+  const list = Array.isArray(links) ? links : []
+  const sig = list.map((l) => `${l.label || ""}\u0000${l.uri || ""}`).join("\n")
+  if (sig === lastQrSignature) return
+  lastQrSignature = sig
+  if (!list.length) {
+    el.innerHTML = `<p class="muted small">没有可展示的 VLESS 链接。</p>`
+    return
+  }
+  el.innerHTML = list
+    .map((l, i) => {
+      const title = l.label || l.inboundTag || `VLESS ${i + 1}`
+      const meta = `${l.host || ""}:${l.port ?? "?"} · ${l.network || ""}/${l.security || ""}`
+      const qr = l.qrSvg
+        ? l.qrSvg
+        : `<span class="small muted">无法生成二维码</span>`
+      return `<div class="qr-card">
+        <div class="qr-card-head">
+          <div class="qr-title">${esc(title)}</div>
+          <div class="qr-meta small muted mono">${esc(meta)}</div>
+        </div>
+        <div class="qr-box">${qr}</div>
+        <pre class="code qr-uri">${esc(l.uri || "")}</pre>
+        <div class="qr-actions">
+          <button type="button" class="mini" data-copy-uri="${i}">复制链接</button>
+        </div>
+      </div>`
+    })
+    .join("")
+}
+
 function renderInboundTable(summary) {
   const el = $("inboundTable")
   const rows = (summary && summary.inbounds) || []
@@ -326,6 +359,7 @@ function render(state) {
       ? `共 ${links.length} 条 VLESS 链接`
       : "没有生成可用的 VLESS 链接。"
 
+  renderQrList(links)
   renderInboundTable(summary)
 
   $("outboundList").textContent = summary.outbounds.length
@@ -521,6 +555,28 @@ function bind() {
       return
     }
     copyText(links.map((l) => l.uri).join("\n"), `已复制 ${links.length} 条 VLESS 链接`, "复制失败，请手动选中复制")
+  })
+
+  $("copyClashBtn").addEventListener("click", () => {
+    const summary =
+      (currentState && currentState.xray && currentState.xray.summary) || { links: [] }
+    const yaml = summary.clashConfig || ""
+    if (!yaml) {
+      $("cmdResult").textContent = "没有可生成的 Clash 配置"
+      return
+    }
+    copyText(yaml, "已复制 Clash 配置（保存为 .yaml 后导入）", "复制失败，请手动复制")
+  })
+
+  $("qrList").addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-copy-uri]") : null
+    if (!btn) return
+    const idx = Number(btn.getAttribute("data-copy-uri"))
+    const summary =
+      (currentState && currentState.xray && currentState.xray.summary) || { links: [] }
+    const link = (summary.links || [])[idx]
+    if (!link || !link.uri) return
+    copyText(link.uri, `已复制 ${link.label || "VLESS"} 链接`, "复制失败，请手动选中复制")
   })
 }
 

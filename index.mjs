@@ -14,6 +14,7 @@ import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { normalizeConfig } from "./src/config.mjs"
+import { qrSvg } from "./src/qr.mjs"
 import { emptySummary, parseConfigText, summarizeConfig } from "./src/xray-config.mjs"
 import {
   controlService,
@@ -40,7 +41,7 @@ import {
   writeLastResult,
 } from "./src/store.mjs"
 
-const VERSION = "0.1.1"
+const VERSION = "0.2.0"
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const POLL_MS = 1000
 const HEARTBEAT_MS = 5000
@@ -99,6 +100,7 @@ export default async function XrayPlugin(input, options) {
     lastCmdResult: readLastResult(cfgDir),
     versionCache: { bin: "", at: 0, text: "", error: "" },
     realityCache: new Map(),
+    qrCache: new Map(),
     tunnelCache: { endpoint: "", at: 0, host: "" },
     logsCache: { at: 0, serviceName: "", linesLimit: -1, lines: [], error: "" },
     lastStable: "",
@@ -108,6 +110,25 @@ export default async function XrayPlugin(input, options) {
     busy: false,
   }
   globalThis[RUNTIME_KEY] = rt
+
+  function attachQr(summary) {
+    if (!summary || !Array.isArray(summary.links)) return
+    for (const link of summary.links) {
+      if (!link || !link.uri) continue
+      let svg = rt.qrCache.get(link.uri)
+      if (svg === undefined) {
+        try {
+          svg = qrSvg(link.uri)
+        } catch (e) {
+          svg = ""
+          rt.log("warn", `生成二维码失败：${(e && e.message) || e}`)
+        }
+        if (rt.qrCache.size >= 64) rt.qrCache.clear()
+        rt.qrCache.set(link.uri, svg)
+      }
+      link.qrSvg = svg
+    }
+  }
 
   function buildPayload() {
     const cfg = rt.opts
@@ -438,6 +459,7 @@ export default async function XrayPlugin(input, options) {
       if (parsed.ok) {
         await enrichRealityPublicKeys(parsed.config, cfg)
         parsed.summary = summarizeConfig(parsed.config, { publicHost: cfg.publicHost, tunnelHost })
+        attachQr(parsed.summary)
       } else {
         parsed.summary = summarizeConfig({}, { publicHost: cfg.publicHost, tunnelHost })
       }

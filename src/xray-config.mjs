@@ -1,8 +1,10 @@
 // Xray 配置的解析、概览与 VLESS 客户端链接生成。
 // 只读取配置，不修改任何东西；所有解析失败都以返回值表达，不抛异常。
 
+import { buildClashConfig } from "./clash.mjs"
+
 export function emptySummary() {
-  return { inbounds: [], outbounds: [], links: [], notes: [] }
+  return { inbounds: [], outbounds: [], links: [], notes: [], clashConfig: "" }
 }
 
 export function isLoopbackListen(listen) {
@@ -250,6 +252,7 @@ export function summarizeConfig(config, opts = {}) {
     warnings.unshift("未设置公网地址（插件选项 publicHost），链接中的服务器地址是占位符 <服务器地址>")
   }
 
+  summary.clashConfig = buildClashConfig(summary.links)
   return summary
 }
 
