@@ -136,7 +136,7 @@ td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 /* QR codes */
 .qr-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
   margin: 4px 0 8px;
 }
@@ -151,7 +151,7 @@ td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   min-width: 0;
 }
 .qr-card-head { min-width: 0; }
-.qr-title { font-weight: 600; font-size: 13px; word-break: break-word; }
+.qr-title { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
 .qr-meta { word-break: break-all; }
 .qr-box {
   background: #fff;
@@ -165,7 +165,7 @@ td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 .qr-box svg {
   display: block;
   width: 100%;
-  max-width: 220px;
+  max-width: 240px;
   height: auto;
 }
 .qr-uri {
