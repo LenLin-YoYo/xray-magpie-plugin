@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xray 面板</title>
+  <link rel="stylesheet" href="style.css?v=0.1.0">
+  <script src="_magpie/bridge.js"></script>
+  <script src="app.js?v=0.1.0" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title-row">
+        <h1>Xray 面板</h1>
+        <span class="badge gray" id="stateBadge">读取中…</span>
+      </div>
+      <p class="sub" id="subtitle">正在读取状态…</p>
+    </header>
+
+    <p class="alert error hidden" id="errorBox"></p>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>运行状态</h2>
+        <div class="btn-row">
+          <button id="toggleBtn" type="button">停止服务</button>
+          <button id="restartBtn" type="button">重启服务</button>
+        </div>
+      </div>
+      <div class="grid" id="statGrid">
+        <div class="stat"><div class="k">服务状态</div><div class="v" id="stState">—</div></div>
+        <div class="stat"><div class="k">PID</div><div class="v" id="stPid">—</div></div>
+        <div class="stat"><div class="k">运行时长</div><div class="v" id="stUptime">—</div></div>
+        <div class="stat"><div class="k">Xray 版本</div><div class="v" id="stVersion">—</div></div>
+        <div class="stat"><div class="k">入站端口</div><div class="v" id="stPorts">—</div></div>
+        <div class="stat"><div class="k">入站 / 出站</div><div class="v" id="stCounts">—</div></div>
+        <div class="stat"><div class="k">配置状态</div><div class="v" id="stConfig">—</div></div>
+        <div class="stat"><div class="k">配置修改时间</div><div class="v" id="stConfigMtime">—</div></div>
+        <div class="stat wide"><div class="k">配置文件</div><div class="v" id="stConfigPath">—</div></div>
+      </div>
+      <p class="small muted cmd-result" id="cmdResult"></p>
+      <p class="small muted" id="heartbeat"></p>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>Xray 配置</h2>
+        <span class="small muted" id="configMeta">—</span>
+      </div>
+      <p class="small muted hint">保存前会先用 <code>xray run -test</code> 校验；通过后自动备份、原子写入并重启服务，重启失败会自动回滚旧配置。</p>
+      <textarea id="configEditor" class="editor" spellcheck="false" autocomplete="off" placeholder="在此编辑 Xray 配置 JSON…"></textarea>
+      <div class="actions">
+        <button id="applyBtn" type="button" class="primary">保存并应用</button>
+        <button id="validateBtn" type="button">仅校验</button>
+        <button id="reloadBtn" type="button">重新载入</button>
+        <span class="small muted" id="msg"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>客户端连接</h2>
+        <button id="copyLinksBtn" type="button" class="mini">复制全部链接</button>
+      </div>
+      <p class="small muted" id="linksNote">—</p>
+      <pre id="linksBox" class="code links">—</pre>
+      <h3 class="subhead">入站</h3>
+      <div id="inboundTable"><p class="muted small">—</p></div>
+      <h3 class="subhead">出站</h3>
+      <div id="outboundList" class="small muted">—</div>
+    </section>
+
+    <section class="card">
+      <h2>插件选项</h2>
+      <p class="small muted hint">选项通过 magpie 保存；修改后 magpie 会重载插件宿主，但不会重启 xray 服务。</p>
+      <div id="optionsForm">
+        <div class="field-row single">
+          <label>Xray 配置路径
+            <input type="text" id="optConfigPath" autocomplete="off" spellcheck="false" placeholder="/usr/local/etc/xray/config.json">
+          </label>
+        </div>
+        <div class="field-row">
+          <label>服务名
+            <input type="text" id="optServiceName" autocomplete="off" spellcheck="false" placeholder="xray.service">
+          </label>
+          <label>Xray 可执行文件
+            <input type="text" id="optXrayBin" autocomplete="off" spellcheck="false" placeholder="/usr/local/bin/xray">
+          </label>
+        </div>
+        <div class="field-row">
+          <label>公网地址（生成 VLESS 链接用）
+            <input type="text" id="optPublicHost" autocomplete="off" spellcheck="false" placeholder="例如 s5d.lin68.kdns.fr">
+          </label>
+          <label>Quick Tunnel 地址接口（可选）
+            <input type="text" id="optTunnelEndpoint" autocomplete="off" spellcheck="false" placeholder="例如 http://127.0.0.1:8080/">
+          </label>
+        </div>
+        <div class="field-row">
+          <label>日志行数
+            <input type="number" id="optLogLines" min="0" max="100" step="1">
+          </label>
+        </div>
+        <div class="actions">
+          <button id="saveOptsBtn" type="button" class="primary">保存选项</button>
+          <span class="small muted" id="optMsg"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>Xray 日志</h2>
+        <button id="refreshLogsBtn" type="button" class="mini">刷新日志</button>
+      </div>
+      <pre id="logsBox" class="code logs">—</pre>
+      <p class="small muted" id="logsError"></p>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>配置备份</h2>
+        <button id="restoreBackupBtn" type="button" class="mini">恢复最近备份</button>
+      </div>
+      <div id="backupList"><p class="muted small">暂无备份。</p></div>
+      <p class="small muted hint">每次保存配置前会自动备份到 magpie 配置目录，最多保留最近 10 份。恢复备份同样会先校验再重启服务。</p>
+    </section>
+  </main>
+  <input type="text" id="copyHelper" class="copy-helper" tabindex="-1" aria-hidden="true">
+</body>
+</html>

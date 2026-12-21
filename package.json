@@ -1,0 +1,59 @@
+{
+  "name": "xray-magpie-plugin",
+  "version": "0.1.0",
+  "description": "Magpie plugin that manages an existing Xray systemd service from the magpie plugin page: status, config validation, backup, atomic apply, restart with rollback, logs and VLESS links.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "src",
+    "page",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "xray",
+    "vless",
+    "reality",
+    "panel"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LenLin-YoYo/xray-magpie-plugin.git"
+  },
+  "magpie": {
+    "name": "Xray 面板",
+    "icon": "page/icon.svg",
+    "summary": {
+      "zh": "在 magpie 面板中管理本机已有的 Xray systemd 服务：查看状态与日志、校验并编辑配置、备份后原子写入、重启失败自动回滚，并生成 VLESS 客户端链接。",
+      "en": "Manage an existing Xray systemd service from the magpie plugin page: status and logs, config validation/editing, backup + atomic write, restart with automatic rollback, and VLESS client links."
+    },
+    "page": {
+      "title": "Xray 面板",
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "titles": { "zh": "Xray 面板", "en": "Xray" }
+    },
+    "permissions": [],
+    "options": {
+      "configPath": "/usr/local/etc/xray/config.json",
+      "serviceName": "xray.service",
+      "xrayBin": "/usr/local/bin/xray",
+      "publicHost": "",
+      "tunnelUrlEndpoint": "",
+      "logLines": 20
+    }
+  }
+}
