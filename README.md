@@ -75,7 +75,7 @@ magpie plugin options xray-magpie-plugin \
 
 - 仅处理 `protocol: "vless"` 的入站；其它协议只在入站表格展示，不生成链接。
 - 每个 `settings.clients[].id` 生成一条链接；多客户端时标签加 `-1`、`-2` 序号。
-- `security: "reality"`：读取 `realitySettings.serverNames[0]`、`publicKey`、`shortIds[0]`、`fingerprint`（缺省 `chrome`），`flow` 取 client 的 `flow`。缺少 `publicKey` 时跳过并提示。
+- `security: "reality"`：读取 `realitySettings.serverNames[0]`、`publicKey`、`shortIds[0]`、`fingerprint`（缺省 `chrome`），`flow` 取 client 的 `flow`。若配置里没有 `publicKey`（Xray 标准配置通常只写 `privateKey`），插件会调用 `xray x25519 -i <privateKey>` 推导并缓存公钥；推导失败才跳过并提示。
 - `security: "tls"`：SNI 取 `tlsSettings.serverName`，否则用链接主机；ALPN 取 `tlsSettings.alpn`。
 - 传输层：`tcp`（含 `headerType=none/http`）、`ws`（`path` / `Host` 头）、`grpc`（`serviceName` / `mode`）、`httpupgrade`、`xhttp`/`splithttp`、`kcp` 的常用字段；其余未知网络仍会按 `type=<network>` 输出。
 - **本地回环入站**（`127.*` / `localhost` / `::1`）默认**不生成外链**；如果它是 `ws + security=none`，且配置了 `tunnelUrlEndpoint` 并成功取到 Quick Tunnel 域名，则生成一条指向 `<tunnel 域名>:443`、客户端使用 TLS/WSS 的链接（`viaTunnel`）。

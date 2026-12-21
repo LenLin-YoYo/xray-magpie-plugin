@@ -129,6 +129,35 @@ export async function getXrayVersion(xrayBin) {
   return { ok: true, version: first, error: "" }
 }
 
+// 从 `xray x25519 -i <privateKey>` 的输出里取 PublicKey。
+// Xray 26.x 输出示例：
+//   PrivateKey: ...
+//   Password (PublicKey): <base64url>
+//   Hash32: ...
+export function parseX25519PublicKey(output) {
+  for (const line of String(output || "").split(/\r?\n/)) {
+    if (!/publickey|password/i.test(line)) continue
+    const idx = line.indexOf(":")
+    if (idx < 0) continue
+    const val = line.slice(idx + 1).trim()
+    if (/^[A-Za-z0-9_-]{40,}$/.test(val)) return val
+  }
+  return ""
+}
+
+export async function deriveRealityPublicKey(xrayBin, privateKey) {
+  const priv = String(privateKey || "").trim()
+  if (!priv) return { ok: false, publicKey: "", error: "privateKey 为空" }
+  const r = await runFile(xrayBin, ["x25519", "-i", priv], { timeout: 5000 })
+  const output = [r.stdout, r.stderr].filter(Boolean).join("\n")
+  if (!r.ok) return { ok: false, publicKey: "", error: r.error }
+  const publicKey = parseX25519PublicKey(output)
+  if (!publicKey) {
+    return { ok: false, publicKey: "", error: "无法从 xray x25519 输出解析 PublicKey" }
+  }
+  return { ok: true, publicKey, error: "" }
+}
+
 export async function validateConfigFile({ xrayBin, configPath, cwd }) {
   const r = await runFile(xrayBin, ["run", "-test", "-config", configPath], {
     timeout: 20000,

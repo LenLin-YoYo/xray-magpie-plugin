@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 
 import { isLoopbackListen, parseConfigText, summarizeConfig } from "../src/xray-config.mjs"
+import { parseX25519PublicKey } from "../src/system.mjs"
 
 const sample = {
   inbounds: [
@@ -149,4 +150,14 @@ test("非法 JSON / 非对象配置返回错误", () => {
   assert.match(parseConfigText("{").error, /JSON 解析失败/)
   assert.equal(parseConfigText("[]").ok, false)
   assert.equal(parseConfigText("").ok, false)
+})
+
+test("解析 xray x25519 输出的 PublicKey", () => {
+  const out = [
+    "PrivateKey: aEVcWhGBs1DsewXNunxXpcRboLO_GJmskzR8ZbIukVk",
+    "Password (PublicKey): _O-GrzVoVxDoWnjqtC9yJQpoKnS9kGQiUh09_ysO9wE",
+    "Hash32: _H8w59UHjCisoHDygVQukYW7MeI2AvuQZJm6n3OL2pc",
+  ].join("\n")
+  assert.equal(parseX25519PublicKey(out), "_O-GrzVoVxDoWnjqtC9yJQpoKnS9kGQiUh09_ysO9wE")
+  assert.equal(parseX25519PublicKey("PrivateKey: abc\nHash32: def"), "")
 })

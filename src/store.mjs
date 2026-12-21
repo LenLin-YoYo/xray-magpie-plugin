@@ -138,7 +138,7 @@ export function readConfigFile(configPath) {
       exists: true,
       text: buf.toString("utf8"),
       size: buf.length,
-      mtime: st.mtimeMs,
+      mtime: Math.trunc(st.mtimeMs),
       error: "",
     }
   } catch (e) {

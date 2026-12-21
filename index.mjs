@@ -17,6 +17,7 @@ import { normalizeConfig } from "./src/config.mjs"
 import { emptySummary, parseConfigText, summarizeConfig } from "./src/xray-config.mjs"
 import {
   controlService,
+  deriveRealityPublicKey,
   fetchTunnelHost,
   getJournalLogs,
   getServiceStatus,
@@ -97,6 +98,7 @@ export default async function XrayPlugin(input, options) {
     lastCmdId: readLastCmdId(cfgDir),
     lastCmdResult: readLastResult(cfgDir),
     versionCache: { bin: "", at: 0, text: "", error: "" },
+    realityCache: new Map(),
     tunnelCache: { endpoint: "", at: 0, host: "" },
     logsCache: { at: 0, serviceName: "", linesLimit: -1, lines: [], error: "" },
     lastStable: "",
@@ -357,6 +359,26 @@ export default async function XrayPlugin(input, options) {
     rt.log("info", `command ${action}: ${ok ? "ok" : "failed"}${message ? ` (${message.split("\n")[0]})` : ""}`)
   }
 
+  async function enrichRealityPublicKeys(config, cfg) {
+    if (!config || !Array.isArray(config.inbounds)) return
+    for (const inbound of config.inbounds) {
+      const rs = inbound && inbound.streamSettings && inbound.streamSettings.realitySettings
+      if (!rs || typeof rs !== "object") continue
+      if (rs.publicKey) continue
+      const priv = String(rs.privateKey || "").trim()
+      if (!priv) continue
+      const key = `${cfg.xrayBin}\0${priv}`
+      let pub = rt.realityCache.get(key)
+      if (pub === undefined) {
+        const r = await deriveRealityPublicKey(cfg.xrayBin, priv)
+        pub = r.ok ? r.publicKey : ""
+        rt.realityCache.set(key, pub)
+        if (!r.ok) rt.log("warn", `无法从 privateKey 推导 Reality publicKey：${r.error}`)
+      }
+      if (pub) rs.publicKey = pub
+    }
+  }
+
   async function collectStatus() {
     const cfg = rt.opts
     const now = Date.now()
@@ -410,9 +432,23 @@ export default async function XrayPlugin(input, options) {
     ])
 
     const file = readConfigFile(cfg.configPath)
-    const parsed = file.exists
-      ? parseConfigText(file.text, { publicHost: cfg.publicHost, tunnelHost })
-      : { ok: false, error: "配置文件不存在", config: null, summary: summarizeConfig({}, { publicHost: cfg.publicHost, tunnelHost }) }
+    let parsed
+    if (file.exists) {
+      parsed = parseConfigText(file.text)
+      if (parsed.ok) {
+        await enrichRealityPublicKeys(parsed.config, cfg)
+        parsed.summary = summarizeConfig(parsed.config, { publicHost: cfg.publicHost, tunnelHost })
+      } else {
+        parsed.summary = summarizeConfig({}, { publicHost: cfg.publicHost, tunnelHost })
+      }
+    } else {
+      parsed = {
+        ok: false,
+        error: "配置文件不存在",
+        config: null,
+        summary: summarizeConfig({}, { publicHost: cfg.publicHost, tunnelHost }),
+      }
+    }
 
     rt.status = {
       service,
