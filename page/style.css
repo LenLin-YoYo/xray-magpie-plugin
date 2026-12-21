@@ -174,3 +174,21 @@ td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
 }
 .qr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* QR guide and role hints */
+.qr-guide {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  margin: 4px 0 10px;
+  background: var(--bg);
+}
+.qr-guide:empty { display: none; }
+.qr-guide-title { font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+.qr-guide-items { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.qr-guide-item { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; }
+.qr-guide-item .badge { flex: 0 0 auto; margin-top: 1px; }
+.qr-card.primary { border-color: rgba(22, 163, 74, 0.55); box-shadow: 0 0 0 1px rgba(22, 163, 74, 0.12); }
+.qr-title-row { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+.qr-title-row .badge { flex: 0 0 auto; margin-top: 1px; }
+.qr-desc { margin-top: 4px; line-height: 1.45; }

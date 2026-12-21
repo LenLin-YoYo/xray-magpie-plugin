@@ -85,6 +85,7 @@ magpie plugin options xray-magpie-plugin \
 ### 二维码与 Clash 配置
 
 - 每条 VLESS 链接都会生成一个离线内联 SVG 二维码，内容就是对应的 `vless://...` 分享链接；v2rayN 等支持扫描 VLESS URI 的客户端可直接扫码导入。
+- 二维码区域带「怎么选？」引导和角色标记：`推荐主用`（Reality 直连）、`备用`（WS-TLS 直连）、`兜底`（Quick Tunnel），并按推荐顺序排列；每张卡片下方有一行差异说明。
 - 面板提供「复制 Clash 配置」：把当前所有可解析的 VLESS 链接转换成 Clash / Mihomo YAML（`mixed-port: 7890`、`proxy-groups` 选 `PROXY`、`rules: MATCH,PROXY`），保存为 `.yaml` 后导入 Clash Verge / Mihomo Party 等客户端。若客户端支持 VLESS URI 导入，也可以直接使用上面的二维码。
 - 二维码由插件宿主用纯 JS 编码（`src/qr.mjs`，纠错等级 M），不依赖外部服务或 npm 包；结果按 URI 缓存在插件进程内。
 

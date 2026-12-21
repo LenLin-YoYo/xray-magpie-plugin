@@ -29,7 +29,7 @@ let pendingCmdId = null
 let pendingCmdAction = null
 let restoreArmed = false
 let restoreTimer = null
-let lastQrSignature = ""
+let lastQrSignature = null
 
 function fmtBytes(n) {
   const v = Number(n) || 0
@@ -195,32 +195,97 @@ async function sendCmd(extra, note, msgId) {
 
 // ---- 渲染 ----
 
+function linkRole(link) {
+  const host = link.host || "服务器"
+  const port = link.port ?? "?"
+  const network = String(link.network || "").toLowerCase()
+  const security = String(link.security || "").toLowerCase()
+  if (link.viaTunnel) {
+    return {
+      key: "fallback",
+      rank: 3,
+      badge: "兜底",
+      badgeClass: "gray",
+      short: "Quick Tunnel · 前两个都不通时再用",
+      desc: `经 Cloudflare Quick Tunnel（${host}:${port}）转发；直连入口都不通时再用，速度较慢，临时域名可能变化。`,
+    }
+  }
+  if (security === "reality") {
+    return {
+      key: "primary",
+      rank: 1,
+      badge: "推荐主用",
+      badgeClass: "green",
+      short: "Reality 直连 · 优先用",
+      desc: `直连 ${host}:${port}，${network.toUpperCase()} + Reality 伪装；延迟最低、最稳定，优先扫这个。`,
+    }
+  }
+  if (network === "ws" && security === "tls") {
+    return {
+      key: "backup",
+      rank: 2,
+      badge: "备用",
+      badgeClass: "amber",
+      short: "WS-TLS 直连 · 主用失败再用",
+      desc: `直连 ${host}:${port}，WebSocket + TLS；主用入口连不上或客户端偏好 WS 时再用。`,
+    }
+  }
+  return {
+    key: "other",
+    rank: 4,
+    badge: "其他",
+    badgeClass: "gray",
+    short: `${network.toUpperCase()} / ${security.toUpperCase()}`,
+    desc: `直连 ${host}:${port}，${network.toUpperCase()} / ${security.toUpperCase()}。`,
+  }
+}
+
 function renderQrList(links) {
   const el = $("qrList")
+  const guideEl = $("qrGuide")
   const list = Array.isArray(links) ? links : []
-  const sig = list.map((l) => `${l.label || ""}\u0000${l.uri || ""}`).join("\n")
+  const items = list
+    .map((link, idx) => ({ link, idx, role: linkRole(link) }))
+    .sort((a, b) => a.role.rank - b.role.rank || a.idx - b.idx)
+  const sig = items
+    .map(({ link, role }) =>
+      [link.label || "", link.uri || "", link.host || "", link.port ?? "", link.network || "", link.security || "", link.viaTunnel ? "1" : "0", role.key].join("\u0000")
+    )
+    .join("\n")
   if (sig === lastQrSignature) return
   lastQrSignature = sig
-  if (!list.length) {
+  if (!items.length) {
+    guideEl.innerHTML = ""
     el.innerHTML = `<p class="muted small">没有可展示的 VLESS 链接。</p>`
     return
   }
-  el.innerHTML = list
-    .map((l, i) => {
-      const title = l.label || l.inboundTag || `VLESS ${i + 1}`
+  guideEl.innerHTML = `<div class="qr-guide-title">怎么选？</div>
+    <div class="qr-guide-items">${items
+      .map(
+        ({ role }) => `<div class="qr-guide-item"><span class="badge ${role.badgeClass}">${esc(role.badge)}</span><span>${esc(role.short)}</span></div>`
+      )
+      .join("")}</div>
+    <p class="small muted">平时只需要扫「推荐主用」那一个；能用就不用管另外两个。</p>`
+  el.innerHTML = items
+    .map(({ link: l, idx, role }) => {
+      const title = l.label || l.inboundTag || `VLESS ${idx + 1}`
       const meta = `${l.host || ""}:${l.port ?? "?"} · ${l.network || ""}/${l.security || ""}`
       const qr = l.qrSvg
         ? l.qrSvg
         : `<span class="small muted">无法生成二维码</span>`
-      return `<div class="qr-card">
+      return `<div class="qr-card ${role.key}">
         <div class="qr-card-head">
-          <div class="qr-title">${esc(title)}</div>
+          <div class="qr-title-row">
+            <span class="qr-title">${esc(title)}</span>
+            <span class="badge ${role.badgeClass}">${esc(role.badge)}</span>
+          </div>
           <div class="qr-meta small muted mono">${esc(meta)}</div>
+          <div class="qr-desc small muted">${esc(role.desc)}</div>
         </div>
         <div class="qr-box">${qr}</div>
         <pre class="code qr-uri">${esc(l.uri || "")}</pre>
         <div class="qr-actions">
-          <button type="button" class="mini" data-copy-uri="${i}">复制链接</button>
+          <button type="button" class="mini" data-copy-uri="${idx}">复制链接</button>
         </div>
       </div>`
     })

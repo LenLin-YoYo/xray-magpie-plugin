@@ -41,7 +41,7 @@ import {
   writeLastResult,
 } from "./src/store.mjs"
 
-const VERSION = "0.2.0"
+const VERSION = "0.2.1"
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const POLL_MS = 1000
 const HEARTBEAT_MS = 5000

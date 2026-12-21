@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xray 面板</title>
-  <link rel="stylesheet" href="style.css?v=0.2.0">
+  <link rel="stylesheet" href="style.css?v=0.2.1">
   <script src="_magpie/bridge.js"></script>
-  <script src="app.js?v=0.2.0" defer></script>
+  <script src="app.js?v=0.2.1" defer></script>
 </head>
 <body>
   <main>
@@ -69,6 +69,7 @@
       <p class="small muted" id="linksNote">—</p>
       <h3 class="subhead">扫码导入</h3>
       <p class="small muted hint">v2rayN 等支持 VLESS URI 的客户端可直接扫描对应二维码；Clash / Mihomo 可点「复制 Clash 配置」，保存为 <code>.yaml</code> 后导入。</p>
+      <div id="qrGuide" class="qr-guide"></div>
       <div id="qrList" class="qr-list"><p class="muted small">—</p></div>
       <h3 class="subhead">VLESS 链接</h3>
       <pre id="linksBox" class="code links">—</pre>
