@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xray 面板</title>
-  <link rel="stylesheet" href="style.css?v=0.2.1">
+  <link rel="stylesheet" href="style.css?v=0.3.0">
   <script src="_magpie/bridge.js"></script>
-  <script src="app.js?v=0.2.1" defer></script>
+  <script src="app.js?v=0.3.0" defer></script>
 </head>
 <body>
   <main>
@@ -67,8 +67,11 @@
         </div>
       </div>
       <p class="small muted" id="linksNote">—</p>
-      <h3 class="subhead">扫码导入</h3>
-      <p class="small muted hint">v2rayN 等支持 VLESS URI 的客户端可直接扫描对应二维码；Clash / Mihomo 可点「复制 Clash 配置」，保存为 <code>.yaml</code> 后导入。</p>
+      <h3 class="subhead">Clash / Mihomo 多节点配置</h3>
+      <p class="small muted hint">Clash 不能把单条 <code>vless://</code> 当节点配置导入。扫下面这个二维码会拉取包含<strong>全部节点</strong>的 Clash / Mihomo YAML：Clash 客户端内扫码直接导入；手机系统相机扫码会打开引导页并唤起 Clash Verge 等客户端。之后在客户端刷新订阅即可更新。</p>
+      <div id="clashSubCard" class="qr-card primary clash-sub-card"><p class="muted small">正在读取…</p></div>
+      <h3 class="subhead">单节点二维码（v2rayN / Shadowrocket 等）</h3>
+      <p class="small muted hint">下面每条二维码只含一个 VLESS 节点，适合 v2rayN、Shadowrocket 等支持 VLESS URI 的客户端；<strong>Clash 请用上面的多节点配置二维码</strong>。</p>
       <div id="qrGuide" class="qr-guide"></div>
       <div id="qrList" class="qr-list"><p class="muted small">—</p></div>
       <h3 class="subhead">VLESS 链接</h3>
@@ -107,6 +110,14 @@
         <div class="field-row">
           <label>日志行数
             <input type="number" id="optLogLines" min="0" max="100" step="1">
+          </label>
+          <label>Clash 订阅本地端口
+            <input type="number" id="optSubscriptionPort" min="1" max="65535" step="1">
+          </label>
+        </div>
+        <div class="field-row single">
+          <label>Clash 订阅公网地址（可选，需由隧道/反代指向本机端口）
+            <input type="text" id="optSubscriptionBase" autocomplete="off" spellcheck="false" placeholder="例如 https://sub.lin68.kdns.fr">
           </label>
         </div>
         <div class="actions">

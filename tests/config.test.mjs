@@ -11,6 +11,8 @@ test("默认配置", () => {
   assert.equal(cfg.publicHost, "")
   assert.equal(cfg.tunnelUrlEndpoint, "")
   assert.equal(cfg.logLines, 20)
+  assert.equal(cfg.subscriptionBase, "")
+  assert.equal(cfg.subscriptionPort, 18080)
 })
 
 test("环境变量兜底，但显式选项优先（包括显式空串）", () => {
@@ -21,6 +23,8 @@ test("环境变量兜底，但显式选项优先（包括显式空串）", () =>
     XRAY_PUBLIC_HOST: "https://env.example.com/path",
     XRAY_TUNNEL_URL_ENDPOINT: "http://127.0.0.1:9000/",
     XRAY_LOG_LINES: "33",
+    XRAY_SUBSCRIPTION_BASE: "https://sub.env.example.com/",
+    XRAY_SUBSCRIPTION_PORT: "18081",
   }
   const fromEnv = normalizeConfig({}, env)
   assert.equal(fromEnv.configPath, "/env/xray.json")
@@ -29,6 +33,8 @@ test("环境变量兜底，但显式选项优先（包括显式空串）", () =>
   assert.equal(fromEnv.publicHost, "env.example.com")
   assert.equal(fromEnv.tunnelUrlEndpoint, "http://127.0.0.1:9000/")
   assert.equal(fromEnv.logLines, 33)
+  assert.equal(fromEnv.subscriptionBase, "https://sub.env.example.com")
+  assert.equal(fromEnv.subscriptionPort, 18081)
 
   const explicit = normalizeConfig(
     {
@@ -38,6 +44,8 @@ test("环境变量兜底，但显式选项优先（包括显式空串）", () =>
       publicHost: "  s5.example.com/  ",
       tunnelUrlEndpoint: "",
       logLines: 5,
+      subscriptionBase: "  https://sub.example.com/  ",
+      subscriptionPort: 18082,
     },
     env
   )
@@ -46,6 +54,8 @@ test("环境变量兜底，但显式选项优先（包括显式空串）", () =>
   assert.equal(explicit.publicHost, "s5.example.com")
   assert.equal(explicit.tunnelUrlEndpoint, "")
   assert.equal(explicit.logLines, 5)
+  assert.equal(explicit.subscriptionBase, "https://sub.example.com")
+  assert.equal(explicit.subscriptionPort, 18082)
 })
 
 test("logLines 被夹在 0–100 的整数", () => {
@@ -60,4 +70,5 @@ test("非法选项抛错", () => {
   assert.throws(() => normalizeConfig({ serviceName: "xray;rm -rf /" }, {}), /serviceName/)
   assert.throws(() => normalizeConfig({ xrayBin: "" }, {}), /xrayBin/)
   assert.throws(() => normalizeConfig({ tunnelUrlEndpoint: "ftp://x/" }, {}), /tunnelUrlEndpoint/)
+  assert.throws(() => normalizeConfig({ subscriptionBase: "ftp://x/" }, {}), /subscriptionBase/)
 })

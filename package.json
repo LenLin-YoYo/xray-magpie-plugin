@@ -1,7 +1,7 @@
 {
   "name": "xray-magpie-plugin",
-  "version": "0.2.1",
-  "description": "Magpie plugin that manages an existing Xray systemd service from the magpie plugin page: status, config validation, backup, atomic apply, restart with rollback, logs and VLESS links.",
+  "version": "0.3.0",
+  "description": "Magpie plugin that manages an existing Xray systemd service from the magpie plugin page: status, config validation, backup, atomic apply, restart with rollback, logs, VLESS links and a Clash/Mihomo multi-node subscription endpoint.",
   "type": "module",
   "main": "./index.mjs",
   "exports": "./index.mjs",
@@ -56,7 +56,9 @@
       "xrayBin": "/usr/local/bin/xray",
       "publicHost": "",
       "tunnelUrlEndpoint": "",
-      "logLines": 20
+      "logLines": 20,
+      "subscriptionBase": "",
+      "subscriptionPort": 18080
     }
   }
 }

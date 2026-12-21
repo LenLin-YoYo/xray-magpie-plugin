@@ -8,6 +8,8 @@ export const DEFAULTS = {
   publicHost: "",
   tunnelUrlEndpoint: "",
   logLines: 20,
+  subscriptionBase: "",
+  subscriptionPort: 18080,
 }
 
 const SERVICE_RE = /^[A-Za-z0-9_.@-]+$/
@@ -27,6 +29,21 @@ function cleanHost(v) {
   if (!s) return ""
   s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
   s = s.split("/")[0].trim()
+  return s
+}
+
+function cleanBaseUrl(v) {
+  let s = str(v)
+  if (!s) return ""
+  if (!/^https?:\/\//i.test(s)) throw new Error("subscriptionBase 必须以 http:// 或 https:// 开头（留空则关闭）")
+  s = s.replace(/\/+$/, "")
+  try {
+    const u = new URL(s)
+    if (!u.host) throw new Error("缺少主机名")
+  } catch (e) {
+    throw new Error(`subscriptionBase 无效：${(e && e.message) || e}`)
+  }
+  if (s.includes("\0")) throw new Error("subscriptionBase 含有非法字符")
   return s
 }
 
@@ -58,5 +75,21 @@ export function normalizeConfig(raw = {}, env = process.env) {
   const rawLines = Number(pick(r, "logLines", "XRAY_LOG_LINES", env))
   const logLines = Number.isFinite(rawLines) ? Math.min(100, Math.max(0, Math.trunc(rawLines))) : DEFAULTS.logLines
 
-  return { configPath, serviceName, xrayBin, publicHost, tunnelUrlEndpoint, logLines }
+  const subscriptionBase = cleanBaseUrl(pick(r, "subscriptionBase", "XRAY_SUBSCRIPTION_BASE", env))
+  const rawSubPort = Number(pick(r, "subscriptionPort", "XRAY_SUBSCRIPTION_PORT", env))
+  const subscriptionPort =
+    Number.isFinite(rawSubPort) && rawSubPort >= 1 && rawSubPort <= 65535
+      ? Math.trunc(rawSubPort)
+      : DEFAULTS.subscriptionPort
+
+  return {
+    configPath,
+    serviceName,
+    xrayBin,
+    publicHost,
+    tunnelUrlEndpoint,
+    logLines,
+    subscriptionBase,
+    subscriptionPort,
+  }
 }

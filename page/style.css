@@ -174,6 +174,19 @@ td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
 }
 .qr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.clash-sub-card { margin: 4px 0 12px; }
+.clash-sub-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.clash-sub-grid .qr-box { min-height: 0; }
+.clash-sub-info { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+@media (max-width: 560px) {
+  .clash-sub-grid { grid-template-columns: 1fr; }
+  .clash-sub-grid .qr-box { max-width: 260px; width: 100%; margin: 0 auto; }
+}
 
 /* QR guide and role hints */
 .qr-guide {

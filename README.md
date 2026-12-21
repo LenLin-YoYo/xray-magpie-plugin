@@ -1,6 +1,6 @@
 # xray-magpie-plugin
 
-在 **magpie 的插件页里管理本机已有的 Xray systemd 服务**。它是一个**控制面插件**：不替代 Xray、不改写 `xray.service`，也不在插件宿主里另起一个代理进程；Xray 仍由系统服务独立运行，插件负责状态展示、配置编辑/校验/备份/应用、启停重启、日志和 VLESS 客户端链接。
+在 **magpie 的插件页里管理本机已有的 Xray systemd 服务**。它是一个**控制面插件**：不替代 Xray、不改写 `xray.service`，也不在插件宿主里另起代理进程；Xray 仍由系统服务独立运行，插件负责状态展示、配置编辑/校验/备份/应用、启停重启、日志、VLESS 客户端链接，以及一个只监听回环地址的 Clash / Mihomo 多节点订阅入口。
 
 ## 功能
 
@@ -16,7 +16,8 @@
 | 日志 | `journalctl -u <service>` 最近 N 行，可在面板手动刷新 |
 | VLESS 链接 | 按当前配置生成 `vless://` 分享链接：支持 Reality、TLS、WS，以及经 Quick Tunnel 暴露的本地回环 WS 入站 |
 | 二维码 / Clash | 每条 VLESS 链接生成离线 SVG 二维码（扫码导入 v2rayN 等客户端）；可一键复制 Clash / Mihomo YAML 配置 |
-| 插件选项 | 配置路径、服务名、xray 二进制路径、公网地址、Quick Tunnel 地址接口、日志行数，可在面板或命令行修改 |
+| Clash 多节点订阅 | 配置 `subscriptionBase` 后，插件在本机回环端口提供 `/clash/<token>.yaml` 与 `/i/<token>` 入口，面板生成一张包含全部节点的 Clash / Mihomo 订阅二维码；Clash 客户端扫码直接导入，手机系统相机扫码自动唤起 `clash://install-config?url=...` |
+| 插件选项 | 配置路径、服务名、xray 二进制路径、公网地址、Quick Tunnel 地址接口、日志行数、Clash 订阅公网地址/本地端口，可在面板或命令行修改 |
 
 ## 环境要求
 
@@ -49,16 +50,18 @@ magpie plugin add github:LenLin-YoYo/xray-magpie-plugin
 | `publicHost` | `""` | 生成 VLESS 链接时使用的公网地址（域名或 IP，可带端口；不填则链接里显示占位符 `<服务器地址>`） |
 | `tunnelUrlEndpoint` | `""` | 可选。返回 Quick Tunnel 域名的 HTTP 地址（纯文本响应），例如 `http://127.0.0.1:8080/`；启用后本地回环的 WS 明文入站会生成经隧道 TLS 的链接 |
 | `logLines` | `20` | `journalctl` 拉取最近多少行日志（0–100，0 关闭） |
+| `subscriptionBase` | `""` | 可选。Clash 多节点订阅的公网地址前缀（例如 `https://sub.lin68.kdns.fr`），由已有隧道/反代指向本机 `subscriptionPort`；留空则不启用订阅入口 |
+| `subscriptionPort` | `18080` | Clash 订阅 HTTP 服务在本机 `127.0.0.1` 的监听端口（1–65535） |
 
 环境变量兜底（仅当对应选项未在 `plugins.json` 中设置时生效）：
-`XRAY_CONFIG_PATH`、`XRAY_SERVICE_NAME`、`XRAY_BIN`、`XRAY_PUBLIC_HOST`、`XRAY_TUNNEL_URL_ENDPOINT`、`XRAY_LOG_LINES`。
+`XRAY_CONFIG_PATH`、`XRAY_SERVICE_NAME`、`XRAY_BIN`、`XRAY_PUBLIC_HOST`、`XRAY_TUNNEL_URL_ENDPOINT`、`XRAY_LOG_LINES`、`XRAY_SUBSCRIPTION_BASE`、`XRAY_SUBSCRIPTION_PORT`。
 
 命令行查看/设置示例：
 
 ```bash
 magpie plugin options xray-magpie-plugin
 magpie plugin options xray-magpie-plugin \
-  '{"configPath":"/usr/local/etc/xray/config.json","serviceName":"xray.service","xrayBin":"/usr/local/bin/xray","publicHost":"vps.example.com","tunnelUrlEndpoint":"http://127.0.0.1:8080/","logLines":20}'
+  '{"configPath":"/usr/local/etc/xray/config.json","serviceName":"xray.service","xrayBin":"/usr/local/bin/xray","publicHost":"vps.example.com","tunnelUrlEndpoint":"http://127.0.0.1:8080/","logLines":20,"subscriptionBase":"https://sub.example.com","subscriptionPort":18080}'
 ```
 
 ## 管理页面说明
@@ -67,7 +70,7 @@ magpie plugin options xray-magpie-plugin \
 
 - **运行状态**：服务状态 / PID / 运行时长 / Xray 版本 / 入站端口 / 入站出站数量 / 配置状态 / 配置修改时间 / 配置文件路径 / 快捷启停和重启。
 - **Xray 配置**：完整 JSON 文本编辑；「仅校验」只跑 `xray -test` 不改文件；「保存并应用」走完整校验 → 备份 → 原子写入 → 重启 → 校验运行流程，失败自动回滚。
-- **客户端连接**：生成 VLESS 链接（可一键复制全部）、每条链接的扫码二维码与单独复制按钮、「复制 Clash 配置」（Mihomo YAML）、入站表格（标签、协议、监听、网络/安全、客户端数、链接状态）、出站列表。
+- **客户端连接**：生成 VLESS 链接（可一键复制全部）、Clash / Mihomo 多节点订阅二维码与复制地址、每条单节点链接的扫码二维码与单独复制按钮、「复制 Clash 配置」（Mihomo YAML）、入站表格（标签、协议、监听、网络/安全、客户端数、链接状态）、出站列表。
 - **插件选项**：修改控制面读取的目标路径/服务名/公网地址等。
 - **Xray 日志**：最近日志，点「刷新日志」立即重拉。
 - **配置备份**：列出最近 10 份备份；「恢复最近备份」需连点两次确认，恢复前仍会先做 xray 校验。

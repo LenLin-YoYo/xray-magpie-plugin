@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url"
 
 import { normalizeConfig } from "./src/config.mjs"
 import { qrSvg } from "./src/qr.mjs"
+import { ensureSubscriptionToken, startSubscriptionServer } from "./src/subscription.mjs"
 import { emptySummary, parseConfigText, summarizeConfig } from "./src/xray-config.mjs"
 import {
   controlService,
@@ -41,7 +42,7 @@ import {
   writeLastResult,
 } from "./src/store.mjs"
 
-const VERSION = "0.2.1"
+const VERSION = "0.3.0"
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const POLL_MS = 1000
 const HEARTBEAT_MS = 5000
@@ -73,6 +74,8 @@ function optionsForState(cfg) {
     publicHost: cfg.publicHost,
     tunnelUrlEndpoint: cfg.tunnelUrlEndpoint,
     logLines: cfg.logLines,
+    subscriptionBase: cfg.subscriptionBase,
+    subscriptionPort: cfg.subscriptionPort,
   }
 }
 
@@ -103,6 +106,12 @@ export default async function XrayPlugin(input, options) {
     qrCache: new Map(),
     tunnelCache: { endpoint: "", at: 0, host: "" },
     logsCache: { at: 0, serviceName: "", linesLimit: -1, lines: [], error: "" },
+    subToken: ensureSubscriptionToken(cfgDir),
+    subServer: null,
+    subPort: 0,
+    subConfiguredPort: 0,
+    subBase: "",
+    subError: "",
     lastStable: "",
     lastWrite: 0,
     pollTimer: null,
@@ -111,22 +120,96 @@ export default async function XrayPlugin(input, options) {
   }
   globalThis[RUNTIME_KEY] = rt
 
+  function cachedQr(text) {
+    if (!text) return ""
+    let svg = rt.qrCache.get(text)
+    if (svg === undefined) {
+      try {
+        svg = qrSvg(text)
+      } catch (e) {
+        svg = ""
+        rt.log("warn", `生成二维码失败：${(e && e.message) || e}`)
+      }
+      if (rt.qrCache.size >= 64) rt.qrCache.clear()
+      rt.qrCache.set(text, svg)
+    }
+    return svg
+  }
+
   function attachQr(summary) {
     if (!summary || !Array.isArray(summary.links)) return
     for (const link of summary.links) {
       if (!link || !link.uri) continue
-      let svg = rt.qrCache.get(link.uri)
-      if (svg === undefined) {
-        try {
-          svg = qrSvg(link.uri)
-        } catch (e) {
-          svg = ""
-          rt.log("warn", `生成二维码失败：${(e && e.message) || e}`)
-        }
-        if (rt.qrCache.size >= 64) rt.qrCache.clear()
-        rt.qrCache.set(link.uri, svg)
-      }
-      link.qrSvg = svg
+      link.qrSvg = cachedQr(link.uri)
+    }
+  }
+
+  function currentClashYaml() {
+    const summary = rt.status && rt.status.config && rt.status.config.summary
+    return summary && summary.clashConfig ? summary.clashConfig : ""
+  }
+
+  function stopSubscriptionServer() {
+    if (!rt.subServer) return
+    try {
+      rt.subServer.close()
+    } catch {}
+    rt.subServer = null
+    rt.subPort = 0
+    rt.subConfiguredPort = 0
+  }
+
+  function ensureSubscriptionServer(cfg) {
+    const base = String(cfg.subscriptionBase || "").replace(/\/+$/, "")
+    const port = cfg.subscriptionPort
+    if (!base) {
+      if (rt.subServer || rt.subBase) stopSubscriptionServer()
+      rt.subBase = ""
+      rt.subError = ""
+      return
+    }
+    if (rt.subServer && rt.subBase === base && rt.subConfiguredPort === port) return
+    stopSubscriptionServer()
+    rt.subBase = base
+    rt.subConfiguredPort = port
+    rt.subError = ""
+    try {
+      rt.subServer = startSubscriptionServer({
+        port,
+        host: "127.0.0.1",
+        token: rt.subToken,
+        getYaml: currentClashYaml,
+        getBaseUrl: () => rt.subBase,
+        log: rt.log,
+        onListening: (actualPort) => {
+          rt.subPort = actualPort
+          rt.subError = ""
+        },
+        onError: (message) => {
+          rt.subError = message
+        },
+      })
+    } catch (e) {
+      rt.subError = String((e && e.message) || e)
+      rt.log("error", `Clash 订阅服务启动失败：${rt.subError}`)
+    }
+  }
+
+  function subscriptionPayload(summary) {
+    const base = String(rt.opts.subscriptionBase || "").replace(/\/+$/, "")
+    const token = rt.subToken
+    const yaml = summary && summary.clashConfig ? summary.clashConfig : ""
+    const importUrl = base && token && yaml ? `${base}/i/${token}` : ""
+    const yamlUrl = base && token && yaml ? `${base}/clash/${token}.yaml` : ""
+    return {
+      available: Boolean(importUrl),
+      baseConfigured: Boolean(base),
+      yamlReady: Boolean(yaml),
+      importUrl,
+      yamlUrl,
+      qrSvg: importUrl ? cachedQr(importUrl) : "",
+      schemeUrl: yamlUrl ? `clash://install-config?url=${encodeURIComponent(yamlUrl)}` : "",
+      error: rt.subError || "",
     }
   }
 
@@ -135,6 +218,10 @@ export default async function XrayPlugin(input, options) {
     const st = rt.status
     const c = st && st.config
     const parsedSummary = c && c.summary ? c.summary : emptySummary()
+    const summaryOut = {
+      ...parsedSummary,
+      clashSubscription: subscriptionPayload(parsedSummary),
+    }
     return {
       updatedAt: nowIso(),
       version: VERSION,
@@ -150,7 +237,7 @@ export default async function XrayPlugin(input, options) {
         mtime: c ? c.mtime : null,
         jsonOk: c ? Boolean(c.jsonOk) : false,
         jsonError: c ? (c.exists ? c.jsonError || "" : "配置文件不存在") : "",
-        summary: parsedSummary,
+        summary: summaryOut,
         backups: st ? st.backups || [] : [],
         logs: st && st.logs ? st.logs.lines : [],
         logError: st && st.logs ? st.logs.error : "",
@@ -504,6 +591,7 @@ export default async function XrayPlugin(input, options) {
           try {
             rt.opts = normalizeConfig(optsOnly)
             rt.optsValid = true
+            ensureSubscriptionServer(rt.opts)
             if (rt.lastError.startsWith("插件选项无效")) rt.lastError = ""
           } catch (e) {
             rt.optsValid = false
@@ -530,6 +618,7 @@ export default async function XrayPlugin(input, options) {
       clearInterval(rt.pollTimer)
       rt.pollTimer = null
     }
+    stopSubscriptionServer()
   }
 
   const initialRaw =
@@ -545,6 +634,7 @@ export default async function XrayPlugin(input, options) {
     rt.lastError = `插件选项无效：${(e && e.message) || e}`
     rt.log("error", rt.lastError)
   }
+  ensureSubscriptionServer(rt.opts)
 
   publish(true)
 

@@ -30,6 +30,7 @@ let pendingCmdAction = null
 let restoreArmed = false
 let restoreTimer = null
 let lastQrSignature = null
+let lastClashSubSignature = null
 
 function fmtBytes(n) {
   const v = Number(n) || 0
@@ -103,6 +104,8 @@ function fillOptions(o) {
   $("optPublicHost").value = o.publicHost ?? ""
   $("optTunnelEndpoint").value = o.tunnelUrlEndpoint ?? ""
   $("optLogLines").value = o.logLines ?? 20
+  $("optSubscriptionPort").value = o.subscriptionPort ?? 18080
+  $("optSubscriptionBase").value = o.subscriptionBase ?? ""
   optsDirty = false
 }
 
@@ -113,6 +116,8 @@ function collectOptions() {
   const publicHost = $("optPublicHost").value.trim()
   const tunnelUrlEndpoint = $("optTunnelEndpoint").value.trim()
   const rawLines = Number($("optLogLines").value)
+  const subscriptionBase = $("optSubscriptionBase").value.trim().replace(/\/+$/, "")
+  const rawSubPort = Number($("optSubscriptionPort").value)
   if (!configPath.startsWith("/")) return { error: "Xray 配置路径必须是绝对路径" }
   if (!/^[A-Za-z0-9_.@-]+$/.test(serviceName)) return { error: "服务名只能包含字母、数字、点、下划线、@、-" }
   if (!xrayBin) return { error: "Xray 可执行文件不能为空" }
@@ -121,6 +126,12 @@ function collectOptions() {
   }
   if (!Number.isFinite(rawLines) || rawLines < 0 || rawLines > 100) {
     return { error: "日志行数需在 0–100 之间" }
+  }
+  if (subscriptionBase && !/^https?:\/\//i.test(subscriptionBase)) {
+    return { error: "Clash 订阅公网地址必须以 http:// 或 https:// 开头（留空关闭）" }
+  }
+  if (!Number.isFinite(rawSubPort) || rawSubPort < 1 || rawSubPort > 65535) {
+    return { error: "Clash 订阅本地端口需在 1–65535 之间" }
   }
   const base = { ...(optsCache || {}) }
   delete base.cmd
@@ -133,6 +144,8 @@ function collectOptions() {
       publicHost,
       tunnelUrlEndpoint,
       logLines: Math.trunc(rawLines),
+      subscriptionBase,
+      subscriptionPort: Math.trunc(rawSubPort),
     },
   }
 }
@@ -238,6 +251,42 @@ function linkRole(link) {
     short: `${network.toUpperCase()} / ${security.toUpperCase()}`,
     desc: `直连 ${host}:${port}，${network.toUpperCase()} / ${security.toUpperCase()}。`,
   }
+}
+
+function renderClashSubscription(sub) {
+  const el = $("clashSubCard")
+  const s = sub || {}
+  const sig = [s.available ? "1" : "0", s.baseConfigured ? "1" : "0", s.yamlReady ? "1" : "0", s.importUrl || "", s.yamlUrl || "", s.error || ""].join("\u0000")
+  if (sig === lastClashSubSignature) return
+  lastClashSubSignature = sig
+
+  if (!s.available) {
+    let msg = "还没有生成 Clash 多节点配置。"
+    if (!s.baseConfigured) msg = "尚未配置「Clash 订阅公网地址」。请在下方插件选项填写公网地址（例如 https://sub.lin68.kdns.fr），并由隧道/反代指向本机订阅端口。"
+    else if (!s.yamlReady) msg = "当前没有可生成的 Clash 配置（请确认 Xray 配置里至少有可用的 VLESS 入站）。"
+    if (s.error) msg = `Clash 订阅服务启动失败：${s.error}`
+    el.innerHTML = `<div class="qr-card-head"><div class="qr-title-row"><span class="qr-title">Clash / Mihomo 多节点配置</span></div><div class="qr-desc small muted">${esc(msg)}</div></div>`
+    return
+  }
+
+  const qr = s.qrSvg || `<span class="small muted">无法生成二维码</span>`
+  el.innerHTML = `<div class="clash-sub-grid">
+    <div class="qr-box">${qr}</div>
+    <div class="clash-sub-info">
+      <div class="qr-title-row">
+        <span class="qr-title">扫码导入全部节点</span>
+        <span class="badge green">Clash 用这个</span>
+      </div>
+      <div class="qr-desc small muted">二维码内容是订阅入口，不是单条节点链接。Clash 客户端内扫码会直接拉取包含全部节点的 YAML；手机系统相机扫码会打开引导页并唤起 Clash Verge 等客户端。</div>
+      <pre class="code qr-uri">${esc(s.importUrl || "")}</pre>
+      <div class="qr-actions">
+        <button type="button" class="mini" data-copy-sub="1">复制订阅地址</button>
+        <button type="button" class="mini" data-copy-scheme="1">复制 Clash Verge 导入链接</button>
+      </div>
+      <div class="small muted">订阅地址含访问令牌，请勿公开分享。</div>
+      ${s.error ? `<div class="small" style="color:var(--red)">${esc(s.error)}</div>` : ""}
+    </div>
+  </div>`
 }
 
 function renderQrList(links) {
@@ -424,6 +473,7 @@ function render(state) {
       ? `共 ${links.length} 条 VLESS 链接`
       : "没有生成可用的 VLESS 链接。"
 
+  renderClashSubscription(summary.clashSubscription)
   renderQrList(links)
   renderInboundTable(summary)
 
@@ -631,6 +681,23 @@ function bind() {
       return
     }
     copyText(yaml, "已复制 Clash 配置（保存为 .yaml 后导入）", "复制失败，请手动复制")
+  })
+
+  $("clashSubCard").addEventListener("click", (e) => {
+    const target = e.target && e.target.closest ? e.target : null
+    if (!target) return
+    const summary =
+      (currentState && currentState.xray && currentState.xray.summary) || {}
+    const sub = summary.clashSubscription || {}
+    if (target.closest("[data-copy-sub]")) {
+      if (!sub.importUrl) return
+      copyText(sub.importUrl, "已复制 Clash 多节点订阅地址", "复制失败，请手动选中复制")
+      return
+    }
+    if (target.closest("[data-copy-scheme]")) {
+      if (!sub.schemeUrl) return
+      copyText(sub.schemeUrl, "已复制 Clash Verge 导入链接", "复制失败，请手动选中复制")
+    }
   })
 
   $("qrList").addEventListener("click", (e) => {

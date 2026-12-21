@@ -34,6 +34,8 @@ const opts = {
   publicHost: "vps.example.com",
   tunnelUrlEndpoint: "",
   logLines: 3,
+  subscriptionBase: "https://sub.example.com",
+  subscriptionPort: 18089,
 }
 writeFileSync(
   join(tmp, "plugins.json"),
@@ -82,7 +84,10 @@ const ok = Boolean(
     state.xray.jsonOk &&
     state.xray.summary &&
     state.xray.summary.links.length === 1 &&
-    state.xray.summary.inbounds.length === 1
+    state.xray.summary.inbounds.length === 1 &&
+    state.xray.summary.clashSubscription &&
+    state.xray.summary.clashSubscription.available &&
+    state.xray.summary.clashSubscription.qrSvg
 )
 
 console.log(
@@ -97,6 +102,12 @@ console.log(
         jsonOk: state.xray.jsonOk,
         links: state.xray.summary.links.length,
         inbounds: state.xray.summary.inbounds,
+        clashSubscription: state.xray.summary.clashSubscription && {
+          available: state.xray.summary.clashSubscription.available,
+          importUrl: state.xray.summary.clashSubscription.importUrl,
+          schemeUrl: state.xray.summary.clashSubscription.schemeUrl,
+          hasQr: Boolean(state.xray.summary.clashSubscription.qrSvg),
+        },
       },
     },
     null,
