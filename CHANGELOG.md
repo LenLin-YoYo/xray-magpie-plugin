@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-21
+
+- Reality 入站未写 `publicKey` 时，自动用 `xray x25519 -i <privateKey>` 推导并缓存公钥，修复标准 Xray 配置生成不出 Reality VLESS 链接的问题。
+- 配置文件 mtime 取整；插件页面细节修正。
+
+
 ## 0.1.0 — 2026-12-21
 
 - 首个版本：magpie 插件控制面，管理本机已有的 Xray systemd 服务（不替代、不改写 unit）。
